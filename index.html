@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BriefReady</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f3f5fa;color:#14213d}
+header{background:#14213d;color:#fff;padding:14px 22px}header b{font-size:20px}header small{display:block;color:#fca311}
+.note{background:#e7f1ff;padding:7px 22px;font-size:13px}
+main{max-width:1150px;margin:auto;padding:16px;display:grid;gap:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.two{grid-template-columns:1fr}}
+.card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 4px #0001}h3{margin:0 0 8px;font-size:16px}
+textarea{width:100%;min-height:130px;padding:10px;border:1px solid #ccd;border-radius:8px;font:14px/1.5 inherit;resize:vertical}
+#orig{white-space:pre-wrap;background:#fafbff;border:1px solid #e1e5f0;border-radius:8px;padding:10px;min-height:130px}
+button{background:#14213d;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;cursor:pointer;margin:6px 6px 0 0}
+button.alt{background:#e3e7f3;color:#14213d}button.go{background:#fca311;color:#14213d;font-weight:600}
+mark.ok{background:#b7ebc6}mark.vg{background:#ffe08a}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 6px;border-top:1px solid #eef0f6;vertical-align:top}
+.b{display:inline-block;padding:2px 9px;border-radius:12px;color:#fff;font-size:12px;white-space:nowrap}
+.Confirmed{background:#198754}.Unclear{background:#e08a00}.Missing{background:#c0392b}
+.q{color:#555}.sum{margin:6px 0;font-weight:600}#res{display:none}
+</style></head><body>
+<header><b>BriefReady</b><small>Turn a messy client request into an editable brief · CodeWarriors India · Prototype</small></header>
+<div class="note">Runs fully in your browser: nothing is uploaded or stored. Do not paste confidential data. This prototype uses rule-based analysis; every quote is copied from the original text.</div>
+<main>
+<section class="card"><h3>1. Paste the client request</h3>
+<textarea id="inp" placeholder="Paste a project request from chat or email…"></textarea>
+<button class="go" onclick="run()">Analyse request</button><button class="alt" onclick="sample()">Load example</button><button class="alt" onclick="inp.value='';res.style.display='none'">Clear</button></section>
+<div id="res"><div class="two">
+<section class="card"><h3>Original wording <small>(green = confirmed, yellow = vague)</small></h3><div id="orig"></div></section>
+<section class="card"><h3>Review</h3><div class="sum" id="sum"></div><table id="tbl"></table></section></div>
+<div class="two" style="margin-top:16px">
+<section class="card"><h3>Editable brief <small>(confirmed details only)</small></h3><textarea id="brief" style="min-height:300px"></textarea><button onclick="cp('brief')">Copy brief</button></section>
+<section class="card"><h3>Deliverables checklist</h3><textarea id="chk" style="min-height:140px"></textarea><button onclick="cp('chk')">Copy checklist</button>
+<h3 style="margin-top:14px">Questions for the client</h3><textarea id="qs" style="min-height:150px"></textarea><button onclick="cp('qs')">Copy questions</button></section></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),inp=$('inp'),res=$('res');
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const MON='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?',NUM='\\d+|one|two|three|four|five|six|seven|eight|nine|ten';
+const VAGUE=/\b(?:modern|simple|quick(?:ly)?|fast|asap|soon|urgent(?:ly)?|user[- ]friendly|nice|clean|professional|beautiful|attractive|easy(?: to use)?|minimal(?:ist)?|sleek|stylish|good|great|cheap|affordable|scalable|intuitive|premium|elegant|eye[- ]catching|few|some|several|etc)\b/gi;
+const F=[
+{k:'Project type',p:1,re:/\b(?:landing page|web ?app|website|web site|mobile app|android app|ios app|online store|e-?commerce|portfolio|blog|dashboard|app)\b/gi,q:'What exactly should be built (website, web app, mobile app, online store)?'},
+{k:'Pages / screens',p:1,re:new RegExp(`\\b(?:${NUM})\\s+(?:pages?|screens?)\\b|\\b(?:home|about|contact|pricing|services|gallery|menu|faq|blog|shop|login)\\s+page\\b`,'gi'),vg:/\b(?:few|some|several|couple of)\s+(?:pages?|screens?)\b|\bmulti-?page\b/gi,q:'Which pages or screens are needed, and roughly how many?'},
+{k:'Features',p:1,re:/\b(?:log-?in|sign-?up|payments?|checkout|cart|search|booking|appointments?|contact form|live chat|chat|admin panel|newsletter|multi-?language|multilingual|seo|analytics|notifications?|reviews?|wishlist|online ordering|order(?:s|ing)?(?:\s+\w+){0,2}\s+online|upload)\b/gi,vg:/\b(?:some|few|basic|usual|standard|nice|cool)\s+features?\b|\bfunctionality\b|\bfeatures?\b/gi,q:'Which features must be included in the first version, and which can wait?'},
+{k:'Deadline',p:1,re:new RegExp(`\\b(?:by|before|until|on|deadline(?: is)?)\\s+(?:the\\s+)?(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MON})|(?:${MON})\\s+\\d{1,2}(?:st|nd|rd|th)?|(?:mon|tues?|wednes|thurs?|fri|satur|sun)day|next\\s+\\w+|end of (?:the )?(?:week|month))\\b|\\bin\\s+(?:${NUM})\\s+(?:days?|weeks?|months?)\\b|\\b\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}\\b`,'gi'),vg:/\b(?:asap|as soon as possible|quick(?:ly)?|soon|urgent(?:ly)?|fast|immediately|rush|right away)\b/gi,q:'What is the exact delivery date, and are there milestones?'},
+{k:'Budget',p:1,re:/(?:₹|rs\.?|inr|\$|usd|€)\s?\d[\d,.]*\s?(?:k|lakhs?|lacs?)?|\b\d[\d,.]*\s?(?:rupees|inr|usd|dollars)\b/gi,vg:/\b(?:cheap|affordable|low[- ]budget|reasonable|not (?:very )?high|tight budget|budget[- ]friendly)\b/gi,q:'What is the budget or price range?'},
+{k:'Content (text, photos)',p:2,re:/\b(?:i|we|client|you)(?:\s+will|'ll|\s+can)?\s+(?:provide|supply|send|write|give)\b[^.]{0,40}?\b(?:content|text|copy|photos?|images?|logo)\b|\bcontent\s+(?:is|will be)\s+(?:provided|ready|supplied)\b/gi,vg:/\b(?:content|text|copy|photos?|images?)\b/gi,q:'Who will provide the text, photos and logo, and by when?'},
+{k:'Design / branding',p:2,re:/\b(?:logo|brand(?:ing)?|colou?rs?|figma|mock-?ups?|wireframes?|reference site|template|theme|font)\b/gi,vg:/\b(?:modern|clean|simple|sleek|professional|beautiful|attractive|minimal(?:ist)?|stylish|nice|user[- ]friendly|eye[- ]catching|premium|elegant|easy to use)\b/gi,q:'Are there brand colours, a logo or example sites you like? What does the style mean to you?'},
+{k:'Platform / tech',p:2,re:/\b(?:wordpress|shopify|wix|react|next\.?js|angular|vue|php|laravel|django|flutter|android|ios|mobile[- ]friendly|responsive)\b/gi,q:'Is there a required platform or technology, and must it work well on mobile?'},
+{k:'Target audience',p:2,re:/\bfor\s+(?:my |our |the )?(?:customers|students|users|clients|patients|members|visitors|buyers|teachers|parents)\b|\btarget audience\b/gi,q:'Who will use this, and what should they be able to do?'},
+{k:'Responsibilities',p:2,re:/\b(?:i|we|client|you|developer|team)(?:\s+will|\s+shall|'ll|\s+should)\s+(?:provide|handle|manage|review|approve|supply|write|design|build|host|pay|send|give)\b/gi,q:'Who is responsible for what (content, approvals, payments, testing)?'},
+{k:'Definition of done',p:3,re:/\b(?:acceptance|sign-?off|approved by|definition of done|go[- ]live|launch date|test(?:ing)?)\b/gi,q:'How will we agree the work is finished (who approves, what is tested)?'},
+{k:'Hosting & maintenance',p:3,re:/\b(?:hosting|domain|maintenance|after launch|ongoing support)\b/gi,q:'Who handles the domain, hosting and updates after launch?'}];
+const PR=['','High','Medium','Low'];
+function analyse(t){const rows=[],rg=[];
+F.forEach(f=>{const ev=[...t.matchAll(f.re)];
+ if(ev.length){rows.push({f,s:'Confirmed',ev:ev.map(m=>m[0]),vals:[...new Set(ev.map(m=>m[0].toLowerCase()))]});ev.forEach(m=>rg.push([m.index,m.index+m[0].length,'ok']))}
+ else{const vg=f.vg?[...t.matchAll(f.vg)]:[];rows.push({f,s:vg.length?'Unclear':'Missing',ev:vg.map(m=>m[0]),vals:[]})}});
+[...t.matchAll(VAGUE)].forEach(m=>rg.push([m.index,m.index+m[0].length,'vg']));
+return{rows,rg}}
+function run(){const t=inp.value.trim();if(!t)return;const{rows,rg}=analyse(t);
+ rg.sort((a,b)=>a[0]-b[0]||(a[2]==='ok'?-1:1));let h='',pos=0;
+ rg.forEach(([s,e,c])=>{if(s<pos)return;h+=esc(t.slice(pos,s))+`<mark class="${c}">${esc(t.slice(s,e))}</mark>`;pos=e});$('orig').innerHTML=h+esc(t.slice(pos));
+ const n=s=>rows.filter(r=>r.s===s).length;$('sum').textContent=`${n('Confirmed')} Confirmed · ${n('Unclear')} Unclear · ${n('Missing')} Missing`;
+ $('tbl').innerHTML=rows.map(r=>`<tr><td><span class="b ${r.s}">${r.s}</span></td><td><b>${r.f.k}</b><div class="q">${r.ev.length?[...new Set(r.ev)].slice(0,4).map(e=>'“'+esc(e)+'”').join(', '):'Not stated in the request'}</div></td></tr>`).join('');
+ const val=r=>r.s==='Confirmed'?r.vals.join(', '):'To be confirmed'+(r.s==='Unclear'?` (client wording: ${[...new Set(r.ev)].slice(0,3).map(e=>'“'+e+'”').join(', ')})`:'');
+ $('brief').value='PROJECT BRIEF (draft: review before sharing)\n\n'+rows.map(r=>`${r.f.k}: ${val(r)}`).join('\n')+'\n\nOnly confirmed details are stated as facts. Unclear or missing items need the client’s answer.';
+ let c=[];rows.forEach(r=>{if(r.s!=='Confirmed')return;const k=r.f.k;
+  if(k==='Project type')c.push('- [ ] Build: '+r.vals[0]);else if(k==='Pages / screens'||k==='Features')r.vals.forEach(v=>c.push(`- [ ] ${k==='Features'?'Feature':'Page'}: ${v}`));else if(k==='Deadline')c.push('- [ ] Deliver: '+r.vals[0])});
+ c.push('','Open decisions:');rows.filter(r=>r.s!=='Confirmed'&&r.f.p<3).forEach(r=>c.push('- [ ] Decide: '+r.f.k));$('chk').value=c.join('\n');
+ $('qs').value=rows.filter(r=>r.s!=='Confirmed').sort((a,b)=>a.f.p-b.f.p).map((r,i)=>`${i+1}. [${PR[r.f.p]}] ${r.s==='Unclear'?`You mentioned “${r.ev[0]}”. `:''}${r.f.q}`).join('\n')||'No open questions found.';
+ res.style.display='block';res.scrollIntoView({behavior:'smooth'})}
+function sample(){inp.value="Hi, I need a modern website for my bakery quickly. It should be simple and easy to use, with a nice look and a contact page. People should be able to order cakes online. I'll send the photos later. Budget is not very high."}
+function cp(id){const e=$(id);e.select();try{navigator.clipboard.writeText(e.value)}catch(_){document.execCommand('copy')}}
+</script></body></html>
